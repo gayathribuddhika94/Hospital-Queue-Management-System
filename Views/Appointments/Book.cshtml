@@ -1,0 +1,160 @@
+@model BookAppointmentViewModel
+@{
+    ViewData["Title"] = "Book Appointment";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="d-flex align-items-center mb-4">
+            <a asp-action="Index" class="btn btn-outline-secondary me-3">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <div>
+                <h2 class="fw-bold mb-0"><i class="fas fa-calendar-plus text-primary me-2"></i>Book Appointment</h2>
+                <p class="text-muted mb-0">Schedule a consultation with one of our doctors</p>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <form asp-action="Book" method="post" id="bookForm">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                    <!-- Doctor Selection -->
+                    <h6 class="fw-bold text-muted text-uppercase mb-3 small">
+                        <i class="fas fa-user-md me-2"></i>Select Doctor
+                    </h6>
+                    <div class="row g-3 mb-4" id="doctorCards">
+                        @foreach (var doc in Model.AvailableDoctors)
+                        {
+                            <div class="col-md-6">
+                                <label class="w-100 cursor-pointer">
+                                    <input type="radio" name="DoctorId" value="@doc.Id" class="d-none doctor-radio"
+                                           @(Model.DoctorId == doc.Id ? "checked" : "") />
+                                    <div class="doctor-card card border-2 rounded-3 p-3 h-100 @(Model.DoctorId == doc.Id ? "border-primary" : "border-light")">
+                                        <div class="d-flex align-items-start gap-3">
+                                            <div class="avatar-circle bg-primary text-white fs-5">
+                                                @doc.FullName.Split(' ').Last().Substring(0,1)
+                                            </div>
+                                            <div class="flex-grow-1">
+                                                <div class="fw-bold">@doc.FullName</div>
+                                                <div class="text-primary small">@doc.Specialization</div>
+                                                <div class="text-muted small mt-1">
+                                                    <i class="fas fa-dollar-sign me-1"></i>@doc.ConsultationFee.ToString("F2") / visit
+                                                </div>
+                                            </div>
+                                            <div class="check-icon text-primary @(Model.DoctorId == doc.Id ? "" : "d-none")">
+                                                <i class="fas fa-check-circle fa-lg"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
+                        }
+                    </div>
+                    <span asp-validation-for="DoctorId" class="text-danger small"></span>
+
+                    <!-- Date & Time -->
+                    <h6 class="fw-bold text-muted text-uppercase mb-3 small">
+                        <i class="fas fa-clock me-2"></i>Date & Time
+                    </h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label asp-for="AppointmentDate" class="form-label fw-semibold">Appointment Date</label>
+                            <input asp-for="AppointmentDate" type="date" class="form-control"
+                                   min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                                   id="appointmentDate" />
+                            <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="TimeSlot" class="form-label fw-semibold">Available Time Slots</label>
+                            <select asp-for="TimeSlot" class="form-select" id="timeSlotSelect">
+                                <option value="">Select date and doctor first</option>
+                            </select>
+                            <span asp-validation-for="TimeSlot" class="text-danger small"></span>
+                            <div id="loadingSlots" class="text-muted small mt-1 d-none">
+                                <i class="fas fa-spinner fa-spin me-1"></i>Loading slots...
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Reason -->
+                    <h6 class="fw-bold text-muted text-uppercase mb-3 small">
+                        <i class="fas fa-notes-medical me-2"></i>Visit Details
+                    </h6>
+                    <div class="mb-4">
+                        <label asp-for="Reason" class="form-label fw-semibold">Reason for Visit</label>
+                        <textarea asp-for="Reason" class="form-control" rows="3"
+                                  placeholder="Describe your symptoms or reason for the visit..."></textarea>
+                        <span asp-validation-for="Reason" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary px-5 py-2 fw-semibold">
+                            <i class="fas fa-calendar-check me-2"></i>Confirm Booking
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary px-4 py-2">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const doctorRadios = document.querySelectorAll('.doctor-radio');
+const dateInput = document.getElementById('appointmentDate');
+const timeSelect = document.getElementById('timeSlotSelect');
+const loadingDiv = document.getElementById('loadingSlots');
+
+function updateDoctorCardUI() {
+    doctorRadios.forEach(radio => {
+        const card = radio.nextElementSibling;
+        const checkIcon = card.querySelector('.check-icon');
+        if (radio.checked) {
+            card.classList.add('border-primary');
+            card.classList.remove('border-light');
+            checkIcon?.classList.remove('d-none');
+        } else {
+            card.classList.remove('border-primary');
+            card.classList.add('border-light');
+            checkIcon?.classList.add('d-none');
+        }
+    });
+    loadSlots();
+}
+
+async function loadSlots() {
+    const doctorId = document.querySelector('.doctor-radio:checked')?.value;
+    const date = dateInput.value;
+    if (!doctorId || !date) return;
+
+    loadingDiv.classList.remove('d-none');
+    timeSelect.innerHTML = '<option value="">Loading...</option>';
+
+    try {
+        const res = await fetch(`/Appointments/GetTimeSlots?doctorId=${doctorId}&date=${date}`);
+        const slots = await res.json();
+        timeSelect.innerHTML = slots.length
+            ? '<option value="">Choose a time</option>' + slots.map(s => `<option value="${s}">${formatTime(s)}</option>`).join('')
+            : '<option value="">No slots available for this date</option>';
+    } catch {
+        timeSelect.innerHTML = '<option value="">Error loading slots</option>';
+    } finally {
+        loadingDiv.classList.add('d-none');
+    }
+}
+
+function formatTime(t) {
+    const [h, m] = t.split(':').map(Number);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    return `${h % 12 || 12}:${m.toString().padStart(2,'0')} ${ampm}`;
+}
+
+doctorRadios.forEach(r => r.addEventListener('change', updateDoctorCardUI));
+doctorRadios.forEach(r => r.closest('label').addEventListener('click', () => { r.checked = true; updateDoctorCardUI(); }));
+dateInput.addEventListener('change', loadSlots);
+</script>
+}

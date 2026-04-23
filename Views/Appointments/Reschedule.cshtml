@@ -1,0 +1,119 @@
+@model RescheduleViewModel
+@{ ViewData["Title"] = "Reschedule Appointment"; }
+
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="d-flex align-items-center mb-4">
+      <a asp-action="Details" asp-route-id="@Model.AppointmentId" class="btn btn-outline-secondary me-3"><i class="fas fa-arrow-left"></i></a>
+      <div>
+        <h2 class="fw-bold mb-0"><i class="fas fa-calendar-alt text-primary me-2"></i>Reschedule Appointment</h2>
+        <p class="text-muted mb-0">Change the date or time for this appointment</p>
+      </div>
+    </div>
+
+    <!-- Current info -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4" style="border-left:4px solid #f59e0b !important">
+      <div class="card-body p-4">
+        <h6 class="fw-bold text-warning mb-3"><i class="fas fa-calendar-times me-2"></i>Current Appointment</h6>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="small text-muted">Patient</div>
+            <div class="fw-semibold">@Model.PatientName</div>
+          </div>
+          <div class="col-md-6">
+            <div class="small text-muted">Doctor</div>
+            <div class="fw-semibold">@Model.DoctorName</div>
+            <div class="text-primary small">@Model.Specialization</div>
+          </div>
+          <div class="col-md-6">
+            <div class="small text-muted">Scheduled For</div>
+            <div class="fw-semibold">@Model.CurrentDateTime.ToString("dddd, MMM dd, yyyy")</div>
+            <div class="text-muted small">@Model.CurrentDateTime.ToString("hh:mm tt")</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- New schedule form -->
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body p-4">
+        <h6 class="fw-bold mb-4"><i class="fas fa-calendar-plus text-primary me-2"></i>New Schedule</h6>
+        <form asp-action="Reschedule" method="post">
+          @Html.AntiForgeryToken()
+          <input type="hidden" asp-for="AppointmentId" />
+          <input type="hidden" asp-for="DoctorId" />
+          <input type="hidden" asp-for="PatientName" />
+          <input type="hidden" asp-for="DoctorName" />
+          <input type="hidden" asp-for="Specialization" />
+          <input type="hidden" asp-for="CurrentReason" />
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label asp-for="NewDate" class="form-label fw-semibold"></label>
+              <input asp-for="NewDate" type="date" class="form-control" id="newDate"
+                     min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+              <span asp-validation-for="NewDate" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+              <label asp-for="NewTimeSlot" class="form-label fw-semibold"></label>
+              <select asp-for="NewTimeSlot" class="form-select" id="timeSlotSelect">
+                <option value="">Select date first</option>
+              </select>
+              <div id="loadingSlots" class="text-muted small mt-1 d-none">
+                <i class="fas fa-spinner fa-spin me-1"></i>Loading...
+              </div>
+              <span asp-validation-for="NewTimeSlot" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+              <label asp-for="RescheduleReason" class="form-label fw-semibold"></label>
+              <textarea asp-for="RescheduleReason" class="form-control" rows="3"
+                        placeholder="Why is this appointment being rescheduled?"></textarea>
+            </div>
+          </div>
+
+          <div class="alert alert-info mt-4 d-flex gap-2">
+            <i class="fas fa-info-circle mt-1"></i>
+            <div class="small">Rescheduling resets status to <strong>Scheduled</strong>, removes from current queue, and assigns a new queue number for the new date.</div>
+          </div>
+
+          <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary px-5 py-2 fw-semibold">
+              <i class="fas fa-calendar-check me-2"></i>Confirm Reschedule
+            </button>
+            <a asp-action="Details" asp-route-id="@Model.AppointmentId" class="btn btn-outline-secondary px-4">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+const doctorId = @Model.DoctorId;
+const excludeId = @Model.AppointmentId;
+const dateInput = document.getElementById('newDate');
+const timeSelect = document.getElementById('timeSlotSelect');
+const loadingDiv = document.getElementById('loadingSlots');
+
+async function loadSlots() {
+    const date = dateInput.value;
+    if (!date) return;
+    loadingDiv.classList.remove('d-none');
+    timeSelect.innerHTML = '<option value="">Loading...</option>';
+    try {
+        const res = await fetch(`/Appointments/GetTimeSlots?doctorId=${doctorId}&date=${date}&excludeAppointmentId=${excludeId}`);
+        const slots = await res.json();
+        timeSelect.innerHTML = slots.length
+            ? '<option value="">Choose a time</option>' + slots.map(s => `<option value="${s}">${fmt(s)}</option>`).join('')
+            : '<option value="">No slots available</option>';
+    } catch { timeSelect.innerHTML = '<option value="">Error loading slots</option>'; }
+    finally { loadingDiv.classList.add('d-none'); }
+}
+function fmt(t) {
+    const [h,m] = t.split(':').map(Number);
+    return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`;
+}
+dateInput.addEventListener('change', loadSlots);
+</script>
+}

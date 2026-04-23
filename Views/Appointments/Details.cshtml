@@ -1,0 +1,196 @@
+@model AppointmentDetailViewModel
+@{
+    ViewData["Title"] = "Appointment Details";
+    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+}
+
+<div class="d-flex align-items-center mb-4">
+    <a asp-action="Index" class="btn btn-outline-secondary me-3"><i class="fas fa-arrow-left"></i></a>
+    <div>
+        <h2 class="fw-bold mb-0">Appointment #@Model.Id</h2>
+        <p class="text-muted mb-0">@Model.AppointmentDateTime.ToString("dddd, MMMM dd, yyyy")</p>
+    </div>
+    <span class="badge status-badge status-@Model.Status.ToLower() ms-auto fs-6">@Model.Status</span>
+</div>
+
+<div class="row g-4">
+    <!-- Left column -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-transparent border-0 pt-4 px-4">
+                <h5 class="fw-bold mb-0"><i class="fas fa-info-circle text-primary me-2"></i>Appointment Info</h5>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="info-box p-3 bg-light rounded-3">
+                            <div class="text-muted small mb-1"><i class="fas fa-user me-1"></i>Patient</div>
+                            <div class="fw-semibold">@Model.PatientName</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="info-box p-3 bg-light rounded-3">
+                            <div class="text-muted small mb-1"><i class="fas fa-user-md me-1"></i>Doctor</div>
+                            <div class="fw-semibold">@Model.DoctorName</div>
+                            <div class="text-primary small">@Model.Specialization</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="info-box p-3 bg-light rounded-3">
+                            <div class="text-muted small mb-1"><i class="fas fa-calendar me-1"></i>Date & Time</div>
+                            <div class="fw-semibold">@Model.AppointmentDateTime.ToString("MMM dd, yyyy")</div>
+                            <div class="text-muted">@Model.AppointmentDateTime.ToString("hh:mm tt")</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="info-box p-3 bg-light rounded-3">
+                            <div class="text-muted small mb-1"><i class="fas fa-list-ol me-1"></i>Queue Number</div>
+                            <div class="fw-semibold">@(Model.QueueNumber.HasValue ? $"Q-{Model.QueueNumber}" : "Not assigned")</div>
+                            @if (Model.QueueStatus != null)
+                            {
+                                <span class="badge bg-primary mt-1">@Model.QueueStatus</span>
+                            }
+                        </div>
+                    </div>
+                    @if (Model.Reason != null)
+                    {
+                        <div class="col-12">
+                            <div class="info-box p-3 bg-light rounded-3">
+                                <div class="text-muted small mb-1"><i class="fas fa-notes-medical me-1"></i>Reason for Visit</div>
+                                <div>@Model.Reason</div>
+                            </div>
+                        </div>
+                    }
+                    @if (Model.EstimatedWaitMinutes.HasValue && Model.QueueStatus == "Waiting")
+                    {
+                        <div class="col-12">
+                            <div class="alert alert-info d-flex align-items-center">
+                                <i class="fas fa-clock me-3 fa-lg"></i>
+                                <div>
+                                    <strong>Estimated Wait Time</strong><br/>
+                                    Approximately @Model.EstimatedWaitMinutes minutes
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (Model.Notes != null || Model.Prescription != null)
+        {
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-transparent border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0"><i class="fas fa-file-medical text-success me-2"></i>Medical Notes</h5>
+                </div>
+                <div class="card-body px-4 pb-4">
+                    @if (Model.Notes != null)
+                    {
+                        <div class="mb-3">
+                            <h6 class="text-muted fw-semibold">Doctor's Notes</h6>
+                            <p>@Model.Notes</p>
+                        </div>
+                    }
+                    @if (Model.Prescription != null)
+                    {
+                        <div>
+                            <h6 class="text-muted fw-semibold">Prescription</h6>
+                            <div class="p-3 bg-success-subtle rounded-3">
+                                <i class="fas fa-prescription-bottle-medical text-success me-2"></i>@Model.Prescription
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Right column - Actions -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 mb-3">
+            <div class="card-body p-4">
+                <h6 class="fw-bold mb-3">Timeline</h6>
+                <div class="timeline">
+                    <div class="timeline-item done">
+                        <i class="fas fa-calendar-plus"></i>
+                        <div><strong>Booked</strong><br/><small class="text-muted">@Model.AppointmentDateTime.ToString("MMM dd")</small></div>
+                    </div>
+                    <div class="timeline-item @(Model.CheckInTime.HasValue ? "done" : "")">
+                        <i class="fas fa-sign-in-alt"></i>
+                        <div><strong>Checked In</strong><br/><small class="text-muted">@(Model.CheckInTime?.ToString("hh:mm tt") ?? "Pending")</small></div>
+                    </div>
+                    <div class="timeline-item @(Model.Status == "Completed" ? "done" : "")">
+                        <i class="fas fa-check-circle"></i>
+                        <div><strong>Completed</strong><br/><small class="text-muted">@(Model.CompletedTime?.ToString("hh:mm tt") ?? "Pending")</small></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Doctor/Admin actions -->
+        @if ((role == "Doctor" || role == "Admin") && Model.Status != "Completed" && Model.Status != "Cancelled")
+        {
+            <div class="card border-0 shadow-sm rounded-4 mb-3">
+                <div class="card-body p-4">
+                    <h6 class="fw-bold mb-3">Doctor Actions</h6>
+                    @if (Model.Status == "Scheduled")
+                    {
+                        <form asp-action="CheckIn" method="post" class="mb-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <button class="btn btn-success w-100"><i class="fas fa-user-check me-2"></i>Check In Patient</button>
+                        </form>
+                    }
+                    <form asp-action="UpdateAppointment" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="Id" value="@Model.Id" />
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Status</label>
+                            <select name="Status" class="form-select form-select-sm">
+                                <option value="Confirmed" selected="@(Model.Status=="Confirmed")">Confirmed</option>
+                                <option value="InProgress" selected="@(Model.Status=="InProgress")">In Progress</option>
+                                <option value="Completed" selected="@(Model.Status=="Completed")">Completed</option>
+                                <option value="NoShow">No Show</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Notes</label>
+                            <textarea name="Notes" class="form-control form-control-sm" rows="3">@Model.Notes</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Prescription</label>
+                            <textarea name="Prescription" class="form-control form-control-sm" rows="3">@Model.Prescription</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 btn-sm">
+                            <i class="fas fa-save me-2"></i>Save Changes
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+
+        @if (role == "Patient" && (Model.Status == "Scheduled" || Model.Status == "Confirmed"))
+        {
+            <div class="card border-0 shadow-sm rounded-4 mb-3">
+                <div class="card-body p-4">
+                    <h6 class="fw-bold mb-3"><i class="fas fa-calendar-alt text-warning me-2"></i>Reschedule</h6>
+                    <a asp-action="Reschedule" asp-route-id="@Model.Id" class="btn btn-warning w-100">
+                        <i class="fas fa-calendar-alt me-2"></i>Reschedule Appointment
+                    </a>
+                </div>
+            </div>
+            <div class="card border-0 shadow-sm rounded-4 border-danger">
+                <div class="card-body p-4">
+                    <h6 class="fw-bold text-danger mb-3">Cancel Appointment</h6>
+                    <form asp-action="Cancel" method="post" onsubmit="return confirm('Are you sure you want to cancel?')">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button class="btn btn-outline-danger w-100">
+                            <i class="fas fa-times me-2"></i>Cancel Appointment
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>

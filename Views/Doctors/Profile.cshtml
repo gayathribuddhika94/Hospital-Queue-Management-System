@@ -1,0 +1,189 @@
+@model DoctorProfileViewModel
+@{
+    ViewData["Title"] = "Doctor Profile";
+    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+    var isOwnProfile = role == "Doctor";
+}
+
+<div class="row g-4">
+    <!-- Profile Info -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 text-center p-4 mb-4">
+            <div class="avatar-circle-lg bg-primary text-white fs-1 mx-auto mb-3">
+                @Model.FullName.Substring(0,1)
+            </div>
+            <h4 class="fw-bold mb-0">Dr. @Model.FullName</h4>
+            <p class="text-primary mb-2">@Model.Specialization</p>
+            @if (Model.LicenseNumber != null)
+            {
+                <span class="badge bg-light text-muted">Lic: @Model.LicenseNumber</span>
+            }
+            <div class="d-flex justify-content-center gap-3 mt-3">
+                <div>
+                    <div class="fw-bold text-primary">@Model.ConsultationDurationMinutes min</div>
+                    <div class="text-muted small">Duration</div>
+                </div>
+                <div class="vr"></div>
+                <div>
+                    <div class="fw-bold text-success">$@Model.ConsultationFee.ToString("F0")</div>
+                    <div class="text-muted small">Fee</div>
+                </div>
+            </div>
+            <div class="mt-3">
+                <span class="badge @(Model.IsAvailable ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">
+                    <i class="fas fa-circle me-1" style="font-size:8px"></i>
+                    @(Model.IsAvailable ? "Available" : "Not Available")
+                </span>
+            </div>
+        </div>
+
+        @if (Model.Biography != null)
+        {
+            <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+                <h6 class="fw-bold mb-2"><i class="fas fa-info-circle text-primary me-2"></i>About</h6>
+                <p class="text-muted small mb-0">@Model.Biography</p>
+            </div>
+        }
+
+        @if (!isOwnProfile)
+        {
+            <a asp-controller="Appointments" asp-action="Book" class="btn btn-primary w-100">
+                <i class="fas fa-calendar-plus me-2"></i>Book Appointment
+            </a>
+        }
+    </div>
+
+    <!-- Right side -->
+    <div class="col-lg-8">
+        <!-- Schedule -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0"><i class="fas fa-calendar-week text-primary me-2"></i>Working Schedule</h5>
+            </div>
+            <div class="card-body px-4 pb-4">
+                @if (!Model.Schedules.Any())
+                {
+                    <p class="text-muted">No schedule configured yet.</p>
+                }
+                else
+                {
+                    <div class="row g-2">
+                        @foreach (var s in Model.Schedules)
+                        {
+                            <div class="col-md-6">
+                                <div class="d-flex align-items-center justify-content-between p-3 @(s.IsActive ? "bg-primary-subtle" : "bg-light") rounded-3">
+                                    <div>
+                                        <div class="fw-semibold">@s.DayName</div>
+                                        <div class="text-muted small">
+                                            @s.StartTime.ToString(@"hh\:mm") – @s.EndTime.ToString(@"hh\:mm")
+                                            · @s.SlotDurationMinutes min slots
+                                        </div>
+                                    </div>
+                                    @if (isOwnProfile && s.IsActive)
+                                    {
+                                        <form asp-controller="Doctors" asp-action="RemoveSchedule" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="scheduleId" value="@s.Id" />
+                                            <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Remove this schedule?')">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Edit profile & add schedule (own profile only) -->
+        @if (isOwnProfile)
+        {
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-transparent border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>Add Schedule</h5>
+                </div>
+                <div class="card-body px-4 pb-4">
+                    <form asp-controller="Doctors" asp-action="AddSchedule" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="DoctorId" value="@Model.DoctorId" />
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Day</label>
+                                <select name="DayOfWeek" class="form-select form-select-sm">
+                                    @foreach (var day in Enum.GetValues<DayOfWeek>())
+                                    {
+                                        <option value="@((int)day)">@day</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Start Time</label>
+                                <input type="time" name="StartTime" class="form-control form-control-sm" value="09:00" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">End Time</label>
+                                <input type="time" name="EndTime" class="form-control form-control-sm" value="17:00" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold">Slot (min)</label>
+                                <input type="number" name="SlotDurationMinutes" class="form-control form-control-sm"
+                                       value="30" min="10" max="120" />
+                            </div>
+                            <div class="col-md-1">
+                                <button type="submit" class="btn btn-success btn-sm w-100">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-transparent border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0"><i class="fas fa-edit text-warning me-2"></i>Edit Profile</h5>
+                </div>
+                <div class="card-body px-4 pb-4">
+                    <form asp-controller="Doctors" asp-action="UpdateProfile" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Specialization</label>
+                                <input name="Specialization" class="form-control form-control-sm" value="@Model.Specialization" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">License Number</label>
+                                <input name="LicenseNumber" class="form-control form-control-sm" value="@Model.LicenseNumber" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Consultation Fee ($)</label>
+                                <input name="ConsultationFee" type="number" step="0.01" class="form-control form-control-sm" value="@Model.ConsultationFee" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Slot Duration (min)</label>
+                                <input name="ConsultationDurationMinutes" type="number" class="form-control form-control-sm" value="@Model.ConsultationDurationMinutes" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">Biography</label>
+                                <textarea name="Biography" class="form-control form-control-sm" rows="3">@Model.Biography</textarea>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input name="IsAvailable" type="checkbox" class="form-check-input" id="isAvailable" @(Model.IsAvailable ? "checked" : "") value="true" />
+                                    <label class="form-check-label" for="isAvailable">Available for appointments</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary btn-sm px-4">
+                                    <i class="fas fa-save me-2"></i>Save Profile
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>

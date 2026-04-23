@@ -1,0 +1,31 @@
+@{
+    ViewData["Title"] = "Select Doctor for Queue";
+    var doctors = ViewBag.Doctors as List<HealthcareApp.Models.Doctor>;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <h2 class="fw-bold mb-4"><i class="fas fa-list-ol text-primary me-2"></i>Select Doctor Queue</h2>
+        <div class="row g-3">
+            @foreach (var doc in doctors ?? new())
+            {
+                <div class="col-md-6">
+                    <a asp-action="Index" asp-route-doctorId="@doc.Id" class="text-decoration-none">
+                        <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift p-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="avatar-circle bg-primary text-white fs-4">
+                                    @doc.User.FullName.Substring(0,1)
+                                </div>
+                                <div>
+                                    <div class="fw-bold text-dark">Dr. @doc.User.FullName</div>
+                                    <div class="text-primary small">@doc.Specialization</div>
+                                    <span class="badge bg-success-subtle text-success mt-1 small">Available</span>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+</div>

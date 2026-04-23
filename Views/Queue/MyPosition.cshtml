@@ -1,0 +1,136 @@
+@model HealthcareApp.ViewModels.QueueViewModel
+@{
+    ViewData["Title"] = "My Queue Position";
+    var myEntry = Model.Entries.FirstOrDefault();
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <h2 class="fw-bold mb-4 text-center">
+            <i class="fas fa-list-ol text-primary me-2"></i>My Queue Status
+        </h2>
+
+        @if (myEntry == null)
+        {
+            <div class="card border-0 shadow-sm rounded-4 text-center p-5">
+                <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">You are not currently in any queue today.</h5>
+                <a asp-controller="Appointments" asp-action="Index" class="btn btn-primary mt-3">
+                    <i class="fas fa-calendar-alt me-2"></i>View My Appointments
+                </a>
+            </div>
+        }
+        else
+        {
+            <!-- Status card -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4 text-center p-4"
+                 style="background:linear-gradient(135deg,#052e16,#166534);color:#fff">
+                <div class="mb-2" style="font-size:0.85rem;opacity:.75;text-transform:uppercase;letter-spacing:.08em">Your Queue Number</div>
+                <div style="font-size:5rem;font-weight:900;line-height:1">@myEntry.QueuePosition</div>
+                <div class="mt-2">
+                    @if (myEntry.Status == "InConsultation")
+                    {
+                        <span class="badge bg-success fs-6 px-4 py-2">
+                            <i class="fas fa-stethoscope me-2"></i>You are being seen now
+                        </span>
+                    }
+                    else if (myEntry.Status == "Waiting")
+                    {
+                        <span class="badge px-4 py-2 fs-6" style="background:rgba(255,255,255,.2)">
+                            <i class="fas fa-hourglass-half me-2"></i>Waiting
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary fs-6 px-4 py-2">@myEntry.Status</span>
+                    }
+                </div>
+            </div>
+
+            <!-- Info cards -->
+            <div class="row g-3 mb-4">
+                <div class="col-6">
+                    <div class="card border-0 shadow-sm rounded-3 text-center p-3">
+                        <div class="icon-box bg-warning-subtle text-warning mx-auto mb-2">
+                            <i class="fas fa-clock fa-lg"></i>
+                        </div>
+                        <div class="fs-3 fw-bold text-warning">
+                            @(myEntry.Status == "Waiting" ? $"~{myEntry.EstimatedWaitMinutes}" : "—")
+                        </div>
+                        <div class="text-muted small">Minutes Wait</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="card border-0 shadow-sm rounded-3 text-center p-3">
+                        <div class="icon-box bg-primary-subtle text-primary mx-auto mb-2">
+                            <i class="fas fa-users fa-lg"></i>
+                        </div>
+                        <div class="fs-3 fw-bold text-primary">@(ViewBag.PatientsAhead ?? 0)</div>
+                        <div class="text-muted small">Patients Ahead</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Doctor & appointment info -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-body p-4">
+                    <h6 class="fw-bold mb-3"><i class="fas fa-info-circle text-primary me-2"></i>Appointment Details</h6>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="small text-muted">Doctor</div>
+                            <div class="fw-semibold">@Model.DoctorName</div>
+                            <div class="text-primary small">@Model.Specialization</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="small text-muted">Appointment Time</div>
+                            <div class="fw-semibold">@myEntry.AppointmentTime.ToString(@"hh\:mm tt")</div>
+                        </div>
+                        @if (myEntry.Reason != null)
+                        {
+                            <div class="col-12">
+                                <div class="small text-muted">Reason</div>
+                                <div class="small">@myEntry.Reason</div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auto-refresh notice -->
+            <div class="alert alert-info d-flex align-items-center gap-2">
+                <div style="width:8px;height:8px;border-radius:50%;background:#16a34a;animation:pulse 1.5s infinite;flex-shrink:0"></div>
+                <div class="small">
+                    This page updates automatically every <strong>15 seconds</strong>.
+                    Last updated: <span id="lastUpdate">just now</span>
+                </div>
+            </div>
+
+            <!-- Queue progress -->
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="small fw-semibold">Queue Progress Today</span>
+                        <span class="small text-success fw-bold">@Model.TotalCompleted / @Model.Entries.Count done</span>
+                    </div>
+                    <div style="height:8px;background:#e9ecef;border-radius:10px;overflow:hidden">
+                        @{var pct = Model.Entries.Any() ? (Model.TotalCompleted * 100 / Model.Entries.Count) : 0;}
+                        <div style="height:100%;width:@pct%;background:linear-gradient(90deg,#16a34a,#4ade80);border-radius:10px;transition:width .5s"></div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+// Auto-refresh every 15 seconds
+let secondsLeft = 15;
+const lastEl = document.getElementById('lastUpdate');
+setInterval(() => {
+    secondsLeft--;
+    if (lastEl) lastEl.textContent = `${secondsLeft}s ago`;
+    if (secondsLeft <= 0) location.reload();
+}, 1000);
+</script>
+}

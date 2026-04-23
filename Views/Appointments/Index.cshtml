@@ -1,0 +1,140 @@
+@model List<AppointmentListViewModel>
+@{
+    ViewData["Title"] = "Appointments";
+    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">
+            <i class="fas fa-calendar-alt text-primary me-2"></i>
+            @(role == "Patient" ? "My Appointments" : "Appointment Schedule")
+        </h2>
+        <p class="text-muted mb-0">@Model.Count total appointment(s)</p>
+    </div>
+    @if (role == "Patient")
+    {
+        <a asp-action="Book" class="btn btn-primary shadow-sm">
+            <i class="fas fa-plus me-2"></i>Book Appointment
+        </a>
+    }
+</div>
+
+<!-- Stats row -->
+<div class="row g-3 mb-4">
+    @{
+        var statuses = new[] { ("Scheduled","primary","calendar"), ("Confirmed","info","check-circle"),
+                               ("Completed","success","check-double"), ("Cancelled","secondary","times-circle") };
+    }
+    @foreach (var (status, color, icon) in statuses)
+    {
+        var count = Model.Count(a => a.Status == status);
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-body d-flex align-items-center gap-3 p-3">
+                    <div class="icon-box bg-@color-subtle text-@color">
+                        <i class="fas fa-@icon"></i>
+                    </div>
+                    <div>
+                        <div class="fs-4 fw-bold">@count</div>
+                        <div class="text-muted small">@status</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Appointments table -->
+@if (!Model.Any())
+{
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+            <h5 class="text-muted">No appointments found</h5>
+            @if (role == "Patient")
+            {
+                <a asp-action="Book" class="btn btn-primary mt-2">Book Your First Appointment</a>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="px-4 py-3">#</th>
+                            @if (role != "Patient") { <th>Patient</th> }
+                            <th>Doctor</th>
+                            <th>Date & Time</th>
+                            <th>Reason</th>
+                            <th>Queue</th>
+                            <th>Status</th>
+                            <th class="text-end px-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var appt in Model.OrderByDescending(a => a.AppointmentDateTime))
+                        {
+                            <tr>
+                                <td class="px-4 text-muted">#@appt.Id</td>
+                                @if (role != "Patient")
+                                {
+                                    <td><span class="fw-semibold">@appt.PatientName</span></td>
+                                }
+                                <td>
+                                    <div class="fw-semibold">@appt.DoctorName</div>
+                                    <div class="text-muted small">@appt.Specialization</div>
+                                </td>
+                                <td>
+                                    <div>@appt.AppointmentDateTime.ToString("MMM dd, yyyy")</div>
+                                    <div class="text-muted small">@appt.AppointmentDateTime.ToString("hh:mm tt")</div>
+                                </td>
+                                <td><span class="text-muted small">@(appt.Reason ?? "—")</span></td>
+                                <td>
+                                    @if (appt.QueueNumber.HasValue)
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary">Q-@appt.QueueNumber</span>
+                                        @if (appt.QueueStatus != null)
+                                        {
+                                            <br/><span class="badge bg-@(appt.QueueStatus == "Waiting" ? "warning" : appt.QueueStatus == "InConsultation" ? "success" : "secondary") mt-1">@appt.QueueStatus</span>
+                                        }
+                                    }
+                                    else { <span class="text-muted">—</span> }
+                                </td>
+                                <td><span class="badge status-badge status-@appt.Status.ToLower()">@appt.Status</span></td>
+                                <td class="text-end px-4">
+                                    <a asp-action="Details" asp-route-id="@appt.Id" class="btn btn-sm btn-outline-primary me-1">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    @if (role == "Patient" && appt.QueueStatus == "Waiting" && appt.AppointmentDateTime.Date == DateTime.Today)
+                                    {
+                                        <a asp-controller="Queue" asp-action="MyPosition" asp-route-appointmentId="@appt.Id"
+                                           class="btn btn-sm btn-outline-success me-1" title="View Queue Position">
+                                            <i class="fas fa-list-ol"></i>
+                                        </a>
+                                    }
+                                    @if (role == "Patient" && (appt.Status == "Scheduled" || appt.Status == "Confirmed"))
+                                    {
+                                        <a asp-action="Reschedule" asp-route-id="@appt.Id" class="btn btn-sm btn-outline-warning me-1" title="Reschedule">
+                                            <i class="fas fa-calendar-alt"></i>
+                                        </a>
+                                        <form asp-action="Cancel" method="post" class="d-inline" onsubmit="return confirm('Cancel this appointment?')">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@appt.Id" />
+                                            <button class="btn btn-sm btn-outline-danger" title="Cancel"><i class="fas fa-times"></i></button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}

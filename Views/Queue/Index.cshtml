@@ -1,0 +1,168 @@
+@model QueueViewModel
+@{ ViewData["Title"] = "Live Queue"; }
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-1"><i class="fas fa-list-ol text-primary me-2"></i>Live Queue</h2>
+    <p class="text-muted mb-0">@Model.DoctorName — @Model.Specialization | @Model.QueueDate.ToString("dddd, MMMM dd, yyyy")</p>
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    <div class="d-flex align-items-center gap-2 px-3 py-2 rounded-3" style="background:#dcfce7;border:1px solid #bbf7d0">
+      <div style="width:9px;height:9px;border-radius:50%;background:#16a34a;animation:pulse 1.5s infinite"></div>
+      <span class="small fw-semibold text-success">Live</span>
+      <span class="small text-muted" id="lastUpdated">—</span>
+    </div>
+    <form asp-action="Advance" method="post" class="d-inline">
+      @Html.AntiForgeryToken()
+      <input type="hidden" name="doctorId" value="@Model.DoctorId" />
+      <button class="btn btn-success shadow-sm" id="advanceBtn" @(Model.TotalWaiting == 0 ? "disabled" : "")>
+        <i class="fas fa-arrow-right me-2"></i>Call Next Patient
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm rounded-3">
+      <div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="icon-box bg-warning-subtle text-warning"><i class="fas fa-hourglass-half fa-lg"></i></div>
+        <div><div class="fs-3 fw-bold text-warning" id="statWaiting">@Model.TotalWaiting</div><div class="text-muted small">Waiting</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm rounded-3">
+      <div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="icon-box bg-success-subtle text-success"><i class="fas fa-stethoscope fa-lg"></i></div>
+        <div><div class="fs-3 fw-bold text-success" id="statConsult">@Model.TotalInConsultation</div><div class="text-muted small">In Consultation</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm rounded-3">
+      <div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="icon-box bg-primary-subtle text-primary"><i class="fas fa-check-double fa-lg"></i></div>
+        <div><div class="fs-3 fw-bold text-primary" id="statDone">@Model.TotalCompleted</div><div class="text-muted small">Completed</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm rounded-3">
+      <div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="icon-box bg-info-subtle text-info"><i class="fas fa-clock fa-lg"></i></div>
+        <div><div class="fs-3 fw-bold text-info" id="statAvgWait">—</div><div class="text-muted small">Avg Consult (min)</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4">
+  <div class="card-body p-0">
+    @if (!Model.Entries.Any())
+    {
+      <div class="text-center py-5">
+        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+        <h5 class="text-muted">Queue is empty for today</h5>
+      </div>
+    }
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="px-4 py-3">#</th><th>Patient</th><th>Time</th>
+            <th>Est. Wait</th><th>Elapsed</th><th>Reason</th><th>Status</th>
+            <th class="text-end px-4">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(var e in Model.Entries)
+          {
+            <tr class="@(e.Status=="InConsultation"?"table-success":e.Status=="Done"?"table-light text-muted":"")">
+              <td class="px-4">
+                <div class="queue-number @(e.Status=="InConsultation"?"active":"")">@e.QueuePosition</div>
+              </td>
+              <td><div class="fw-semibold">@e.PatientName</div></td>
+              <td class="small text-muted">@e.AppointmentTime.ToString(@"hh\:mm")</td>
+              <td>
+                @if(e.Status=="Waiting"){<span class="text-warning small" id="wait-@e.QueueEntryId"><i class="fas fa-clock me-1"></i>~@e.EstimatedWaitMinutes min</span>}
+                else if(e.Status=="InConsultation"){<span class="text-success small"><i class="fas fa-stethoscope me-1"></i>Now</span>}
+                else{<span class="text-muted small">—</span>}
+              </td>
+              <td><span class="small text-muted" id="elapsed-@e.QueueEntryId">@(e.StartedAt.HasValue?"In progress":"—")</span></td>
+              <td><span class="text-muted small">@(e.Reason??"—")</span></td>
+              <td>
+                @{var (bg,txt)=e.Status switch{"Waiting"=>("warning","Waiting"),"InConsultation"=>("success","In Consult"),"Done"=>("secondary","Done"),"Skipped"=>("danger","Skipped"),_=>("light",e.Status)};}
+                <span class="badge bg-@bg">@txt</span>
+              </td>
+              <td class="text-end px-4">
+                @if(e.Status=="Waiting"){
+                  <form asp-action="UpdateStatus" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="queueEntryId" value="@e.QueueEntryId"/>
+                    <input type="hidden" name="status" value="InConsultation"/>
+                    <input type="hidden" name="doctorId" value="@Model.DoctorId"/>
+                    <button class="btn btn-sm btn-success me-1" title="Start"><i class="fas fa-play"></i></button>
+                  </form>
+                  <form asp-action="UpdateStatus" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="queueEntryId" value="@e.QueueEntryId"/>
+                    <input type="hidden" name="status" value="Skipped"/>
+                    <input type="hidden" name="doctorId" value="@Model.DoctorId"/>
+                    <button class="btn btn-sm btn-outline-warning" title="Skip"><i class="fas fa-forward"></i></button>
+                  </form>
+                }
+                @if(e.Status=="InConsultation"){
+                  <form asp-action="UpdateStatus" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="queueEntryId" value="@e.QueueEntryId"/>
+                    <input type="hidden" name="status" value="Done"/>
+                    <input type="hidden" name="doctorId" value="@Model.DoctorId"/>
+                    <button class="btn btn-sm btn-primary"><i class="fas fa-check me-1"></i>Complete</button>
+                  </form>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+const DOCTOR_ID = @Model.DoctorId;
+let timer;
+async function poll() {
+  try {
+    const res  = await fetch(`/Queue/LiveData?doctorId=${DOCTOR_ID}`);
+    const data = await res.json();
+    document.getElementById('statWaiting').textContent  = data.waiting;
+    document.getElementById('statConsult').textContent  = data.inConsultation;
+    document.getElementById('statDone').textContent     = data.completed;
+    document.getElementById('statAvgWait').textContent  = data.avgConsultMinutes;
+    document.getElementById('lastUpdated').textContent  = data.lastUpdated;
+    document.getElementById('advanceBtn').disabled      = data.waiting === 0;
+    data.entries.forEach(e => {
+      const w = document.getElementById(`wait-${e.id}`);
+      const el = document.getElementById(`elapsed-${e.id}`);
+      if (w && e.status === 'Waiting') w.innerHTML = `<i class="fas fa-clock me-1"></i>~${e.estimatedWaitMinutes} min`;
+      if (el && e.status === 'InConsultation' && e.elapsedMinutes > 0) {
+        el.textContent = `${e.elapsedMinutes} min`;
+        el.className = 'small text-warning fw-semibold';
+      }
+    });
+    const dot = document.querySelector('[style*="animation:pulse"]');
+    if (dot) { dot.style.background='#4ade80'; setTimeout(()=>dot.style.background='#16a34a',300); }
+  } catch(e) { console.warn('Poll failed',e); }
+}
+poll();
+timer = setInterval(poll, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearInterval(timer);
+  else { poll(); timer = setInterval(poll, 10000); }
+});
+</script>
+}

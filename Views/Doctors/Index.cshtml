@@ -1,0 +1,64 @@
+@model List<HealthcareApp.Models.Doctor>
+@{
+    ViewData["Title"] = "Our Doctors";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="fas fa-user-md text-primary me-2"></i>Our Doctors</h2>
+        <p class="text-muted mb-0">@Model.Count specialist(s) available</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    @foreach (var doc in Model)
+    {
+        <div class="col-md-6 col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift">
+                <div class="card-body p-4">
+                    <div class="text-center mb-3">
+                        <div class="avatar-circle-lg bg-primary text-white fs-2 mx-auto mb-3">
+                            @doc.User.FullName.Substring(0,1)
+                        </div>
+                        <h5 class="fw-bold mb-0">Dr. @doc.User.FullName</h5>
+                        <span class="text-primary">@doc.Specialization</span>
+                    </div>
+                    <p class="text-muted small text-center">
+                        @(doc.Biography?.Length > 120 ? doc.Biography.Substring(0, 120) + "..." : doc.Biography)
+                    </p>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <div class="p-2 bg-light rounded-3 text-center">
+                                <div class="small text-muted">Duration</div>
+                                <div class="fw-semibold">@doc.ConsultationDurationMinutes min</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-2 bg-light rounded-3 text-center">
+                                <div class="small text-muted">Fee</div>
+                                <div class="fw-semibold text-success">$@doc.ConsultationFee.ToString("F0")</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-muted fw-semibold">SCHEDULE</small>
+                        <div class="d-flex flex-wrap gap-1 mt-1">
+                            @foreach (var s in doc.Schedules.Where(s => s.IsActive).OrderBy(s => s.DayOfWeek))
+                            {
+                                <span class="badge bg-primary-subtle text-primary">@s.DayOfWeek.ToString().Substring(0,3)</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a asp-action="Profile" asp-route-id="@doc.Id" class="btn btn-outline-primary btn-sm flex-grow-1">
+                            <i class="fas fa-eye me-1"></i>View Profile
+                        </a>
+                        <a asp-controller="Appointments" asp-action="Book" class="btn btn-primary btn-sm flex-grow-1">
+                            <i class="fas fa-calendar-plus me-1"></i>Book
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

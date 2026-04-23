@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "HealthcareApp": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:11251;http://localhost:11252"
+    }
+  }
+}
